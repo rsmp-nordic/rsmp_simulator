@@ -148,10 +148,10 @@ manually edit the CSV/SKV files if needed.
 The YAML format is more easy to read from code – yet still maintaining a human
 readable format.
 
-RSMPGS1 may import the YAML found in GitHub –
-`rsmp-nordic/rsmp_schema <https://github.com/rsmp-nordic/rsmp_schema>`_.
-But RSMPGS1 requires an extended format which includes the objects as well.
-An example is saved in the sub-folder ``.\YAML``.
+RSMPGS1 may import the YAML found in the GitHub repository `rsmp-nordic/rsmp_sxl_traffic_lights`_
+in the sub-folder `schema/`. An example is saved in the sub-folder ``.\YAML``.
+
+.. _rsmp-nordic/rsmp_sxl_traffic_lights: https://github.com/rsmp-nordic/rsmp_sxl_traffic_lights
 
 Starting the simulator
 ----------------------
