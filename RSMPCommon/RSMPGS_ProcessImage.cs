@@ -98,18 +98,21 @@ namespace nsRSMPGS
 
       DateTime dtStartTime = new DateTime(1970, 1, 1);
       UInt32 uObjectFilesTimeStamp = 0;
-      cYAMLMapping YAMLObjectTypes = null;
+
+
+      string[] ReferenceFile = Directory.GetFiles(sSXLFilePath, "*.yaml");
+      List<cYAMLMapping> allYAMLObjectTypes = new List<cYAMLMapping>();
 
       try
       {
-        string[] ReferenceFiles = Directory.GetFiles(sSXLFilePath, "*.yaml");
-        foreach (string ReferenceFile in ReferenceFiles)
+        for (int i=0; i < ReferenceFile.Count(); i++)
         {
-          
-          if (LoadYAMLFile(ReferenceFile, out YAMLObjectTypes))
+          cYAMLMapping YAMLObjectTypes;
+          if (LoadYAMLFile(ReferenceFile[i], out YAMLObjectTypes))
           {
-            uObjectFilesTimeStamp += Convert.ToUInt32(Math.Abs((File.GetCreationTime(ReferenceFile) - dtStartTime).TotalSeconds));
-            uObjectFilesTimeStamp += Convert.ToUInt32(Math.Abs((File.GetLastWriteTime(ReferenceFile) - dtStartTime).TotalSeconds));
+            allYAMLObjectTypes.Add(YAMLObjectTypes);
+            uObjectFilesTimeStamp += Convert.ToUInt32(Math.Abs((File.GetCreationTime(ReferenceFile[i]) - dtStartTime).TotalSeconds));
+            uObjectFilesTimeStamp += Convert.ToUInt32(Math.Abs((File.GetLastWriteTime(ReferenceFile[i]) - dtStartTime).TotalSeconds));
             iReadFiles++;
           }
           else
@@ -124,7 +127,7 @@ namespace nsRSMPGS
       }
 
       // Reload components YAML file
-      LoadYAMLComponentsFile(sComponentsFileName, YAMLObjectTypes);
+      LoadYAMLComponentsFile(sComponentsFileName, allYAMLObjectTypes);
 
       return iReadFiles;
     }
@@ -302,7 +305,7 @@ namespace nsRSMPGS
       return true;
     }
 
-    public bool LoadYAMLComponentsFile(string sComponentsFileName, cYAMLMapping YAMLObjectTypes)
+    public bool LoadYAMLComponentsFile(string sComponentsFileName, List<cYAMLMapping> allYAMLObjectTypes)
     {
       List<string> sFileLines;
 
@@ -354,11 +357,28 @@ namespace nsRSMPGS
             continue;
         }
 
+        // Contains a list of all component types which this component belongs to.
+        // There could be more than one definition of a object type with the same name
+        // if more than one SXL is defined.
+        List<cYAMLMapping> YAMLSiteObjectTypes = new List<cYAMLMapping>();
+
         foreach (cYAMLMapping YAMLSiteObject in YAMLSiteObjects.YAMLMappings.Values)
         {
-          cYAMLMapping YAMLSiteObjectType;
+          // Look for object type in all SXLs
+          bool bFound = false;
+          foreach(cYAMLMapping YAMLObjectTypes in allYAMLObjectTypes)
+          {
+            if (YAMLObjectTypes == null)
+              continue;
 
-          if (YAMLObjectTypes == null || YAMLObjectTypes.YAMLMappings.TryGetValue(YAMLSiteObject.sMappingName, out YAMLSiteObjectType) == false)
+            cYAMLMapping YAMLSiteObjectType;
+            if (YAMLObjectTypes.YAMLMappings.TryGetValue(YAMLSiteObject.sMappingName, out YAMLSiteObjectType))
+            {
+              YAMLSiteObjectTypes.Add(YAMLSiteObjectType);
+              bFound = true;
+            }
+          }
+          if(!bFound)
           {
             RSMPGS.SysLog.SysLog(cSysLogAndDebug.Severity.Warning, "Could not find object type: " + YAMLSiteObject.sMappingName);
             continue;
@@ -377,7 +397,10 @@ namespace nsRSMPGS
             RoadSideObject.sObjectType = YAMLSiteObject.sMappingName;
             RoadSideObject.sDescription = YAMLSiteObjectObject.GetScalar("description");
 
-            RoadSideObject.bIsComponentGroup = YAMLSiteObjectType.YAMLMappings.ContainsKey("aggregated_status");
+            foreach(cYAMLMapping YAMLSiteObjectType in YAMLSiteObjectTypes)
+            {
+              RoadSideObject.bIsComponentGroup = YAMLSiteObjectType.YAMLMappings.ContainsKey("aggregated_status");
+            }
 
             string sKey = RoadSideObject.sNTSObjectId + "\t" + RoadSideObject.sComponentId;
 
@@ -406,203 +429,11 @@ namespace nsRSMPGS
 
             iLoadedObjects++;
 
-            cYAMLMapping YAMLAlarms;
-            cYAMLMapping YAMLStatuses;
-            cYAMLMapping YAMLCommands;
-
-            if (YAMLSiteObjectType.YAMLMappings.TryGetValue("alarms", out YAMLAlarms))
+            foreach (cYAMLMapping YAMLSiteObjectType in YAMLSiteObjectTypes)
             {
-
-              foreach (cYAMLMapping YAMLAlarm in YAMLAlarms.YAMLMappings.Values)
-              {
-                cAlarmObject AlarmObject = new cAlarmObject();
-
-                AlarmObject.RoadSideObject = RoadSideObject;
-
-                AlarmObject.sObjectType = YAMLSiteObjectType.sMappingName;
-
-                // What is the exported name, check David's code ??
-                string sSpecificObject = YAMLAlarm.GetScalar("object");
-
-                if (sSpecificObject.Length > 0)
-                {
-                  if (sSpecificObject.Equals(RoadSideObject.sObject, StringComparison.OrdinalIgnoreCase) == false)
-                  {
-                    continue;
-                  }
-                }
-
-                AlarmObject.sAlarmCodeId = YAMLAlarm.sMappingName;
-                AlarmObject.sDescription = YAMLAlarm.GetScalar("description").Split('\n').First();
-                AlarmObject.sExternalAlarmCodeId = YAMLAlarm.GetScalar("externalAlarmCodeId");
-                AlarmObject.sExternalNTSAlarmCodeId = YAMLAlarm.GetScalar("externalNTSAlarmCodeId");
-                AlarmObject.sPriority = YAMLAlarm.GetScalar("priority");
-                AlarmObject.sCategory = YAMLAlarm.GetScalar("category");
-
-                cYAMLMapping YAMLArguments;
-
-                if (YAMLAlarm.YAMLMappings.TryGetValue("arguments", out YAMLArguments))
-                {
-                  foreach (cYAMLMapping YAMLArgument in YAMLArguments.YAMLMappings.Values)
-                  {
-                    cAlarmReturnValue AlarmReturnValue = new cAlarmReturnValue();
-
-                    AlarmReturnValue.sName = YAMLArgument.sMappingName;
-                    AlarmReturnValue.sComment = YAMLArgument.GetScalar("description");
-
-                    // Additional description can be found in "values"
-                    cYAMLMapping Values;
-                    if (YAMLArgument.YAMLMappings.TryGetValue("values", out Values))
-                    {
-                      foreach (KeyValuePair<string, string> key in Values.YAMLScalars)
-                      {
-                        AlarmReturnValue.sComment += "\n" + key.Key + ": " + key.Value;
-                      }
-                    }
-
-                    string sValueTypeKey = YAMLSiteObjectType.sMappingName + "\t" + YAMLAlarms.sMappingName + "\t" + YAMLAlarm.sMappingName + "\t" + sSpecificObject + "\t" + YAMLArgument.sMappingName;
-
-                    AlarmReturnValue.Value = new cValue(sValueTypeKey, true);
-
-                    if (AlarmReturnValue.sName != "")
-                    {
-                      AlarmObject.AlarmReturnValues.Add(AlarmReturnValue);
-                    }
-                  }
-                }
-
-                if (AlarmObject.sCategory != "D" && AlarmObject.sCategory != "T")
-                {
-                  RSMPGS.SysLog.SysLog(cSysLogAndDebug.Severity.Warning, "Alarm to Object Type {0}, Alarm Code Id {1} has an invalid Category '{2}', it will be ignored", AlarmObject.sObjectType, AlarmObject.sAlarmCodeId, AlarmObject.sCategory);
-                }
-
-                RoadSideObject.AlarmObjects.Add(AlarmObject);
-                iLoadedAlarms++;
-
-              }
-            }
-
-            if (YAMLSiteObjectType.YAMLMappings.TryGetValue("statuses", out YAMLStatuses))
-            {
-
-              foreach (cYAMLMapping YAMLStatus in YAMLStatuses.YAMLMappings.Values)
-              {
-
-                cStatusObject StatusObject = new cStatusObject();
-
-                StatusObject.RoadSideObject = RoadSideObject;
-
-                StatusObject.sObjectType = YAMLSiteObjectType.sMappingName;
-
-                // What is the exported name, check David's code ??
-                string sSpecificObject = YAMLStatus.GetScalar("object");
-
-                if (sSpecificObject.Length > 0)
-                {
-                  if (sSpecificObject.Equals(RoadSideObject.sObject, StringComparison.OrdinalIgnoreCase) == false)
-                  {
-                    continue;
-                  }
-                }
-
-                StatusObject.sStatusCodeId = YAMLStatus.sMappingName;
-                StatusObject.sDescription = YAMLStatus.GetScalar("description").Split('\n').First();
-
-                cYAMLMapping YAMLArguments;
-
-                if (YAMLStatus.YAMLMappings.TryGetValue("arguments", out YAMLArguments))
-                {
-                  foreach (cYAMLMapping YAMLArgument in YAMLArguments.YAMLMappings.Values)
-                  {
-                    cStatusReturnValue StatusReturnValue = new cStatusReturnValue(StatusObject);
-
-                    StatusReturnValue.sName = YAMLArgument.sMappingName;
-                    StatusReturnValue.sComment = YAMLArgument.GetScalar("description");
-
-                    // Additional description can be found in "values"
-                    cYAMLMapping Values;
-                    if (YAMLArgument.YAMLMappings.TryGetValue("values", out Values))
-                    {
-                      foreach (KeyValuePair<string, string> key in Values.YAMLScalars)
-                      {
-                        StatusReturnValue.sComment += "\n" + key.Key + ": " + key.Value;
-                      }
-                    }
-
-                    string sValueTypeKey = YAMLSiteObjectType.sMappingName + "\t" + YAMLStatuses.sMappingName + "\t" + YAMLStatus.sMappingName + "\t" + sSpecificObject + "\t" + YAMLArgument.sMappingName;
-                    StatusReturnValue.Value = new cValue(sValueTypeKey, true);
-
-                    if (StatusReturnValue.sName != "")
-                    {
-                      StatusObject.StatusReturnValues.Add(StatusReturnValue);
-                    }
-                  }
-                }
-                RoadSideObject.StatusObjects.Add(StatusObject);
-                iLoadedStatus++;
-              }
-            }
-
-            if (YAMLSiteObjectType.YAMLMappings.TryGetValue("commands", out YAMLCommands))
-            {
-              foreach (cYAMLMapping YAMLCommand in YAMLCommands.YAMLMappings.Values)
-              {
-                cCommandObject CommandObject = new cCommandObject();
-                CommandObject.RoadSideObject = RoadSideObject;
-                CommandObject.sObjectType = YAMLSiteObjectType.sMappingName;
-
-                // What is the exported name, check David's code ??
-                string sSpecificObject = YAMLCommand.GetScalar("object");
-
-                if (sSpecificObject.Length > 0)
-                {
-                  if (sSpecificObject.Equals(RoadSideObject.sObject, StringComparison.OrdinalIgnoreCase) == false)
-                  {
-                    continue;
-                  }
-                }
-
-                CommandObject.sCommandCodeId = YAMLCommand.sMappingName;
-                CommandObject.sDescription = YAMLCommand.GetScalar("description").Split('\n')[0];
-
-                cYAMLMapping YAMLArguments;
-
-                if (YAMLCommand.YAMLMappings.TryGetValue("arguments", out YAMLArguments))
-                {
-                  foreach (cYAMLMapping YAMLArgument in YAMLArguments.YAMLMappings.Values)
-                  {
-                    cCommandReturnValue CommandReturnValue = new cCommandReturnValue(CommandObject);
-
-                    CommandReturnValue.sName = YAMLArgument.sMappingName;
-                    // Actually in the level above...
-                    CommandReturnValue.sCommand = YAMLCommand.GetScalar("command");
-                    CommandReturnValue.sComment = YAMLArgument.GetScalar("description");
-                    CommandReturnValue.bOptional = YAMLArgument.GetScalar("optional").ToLower().Equals("true");
-
-                    // Additional description can be found in "values"
-                    cYAMLMapping Values;
-                    if (YAMLArgument.YAMLMappings.TryGetValue("values", out Values))
-                    {
-                      foreach (KeyValuePair<string, string> key in Values.YAMLScalars)
-                      {
-                        CommandReturnValue.sComment += "\n" + key.Key + ": " + key.Value;
-                      }
-                    }
-
-                    string sValueTypeKey = YAMLSiteObjectType.sMappingName + "\t" + YAMLCommands.sMappingName + "\t" + YAMLCommand.sMappingName + "\t" + sSpecificObject + "\t" + YAMLArgument.sMappingName;
-
-                    CommandReturnValue.Value = new cValue(sValueTypeKey, true);
-
-                    if (CommandReturnValue.sName != "")
-                    {
-                      CommandObject.CommandReturnValues.Add(CommandReturnValue);
-                    }
-                  }
-                }
-                RoadSideObject.CommandObjects.Add(CommandObject);
-                iLoadedCommands++;
-
-              }
+              iLoadedAlarms += AddAlarmsYAML(YAMLSiteObjectType, RoadSideObject);
+              iLoadedStatus += AddStatusYAML(YAMLSiteObjectType, RoadSideObject);
+              iLoadedCommands += AddCommandYAML(YAMLSiteObjectType, RoadSideObject);
             }
           }
         }
@@ -613,6 +444,217 @@ namespace nsRSMPGS
       return true;
     }
 
+    public int AddAlarmsYAML(cYAMLMapping YAMLSiteObjectType, cRoadSideObject RoadSideObject)
+    {
+      int iLoadedAlarms = 0;
+
+      cYAMLMapping YAMLAlarms;
+      if (YAMLSiteObjectType.YAMLMappings.TryGetValue("alarms", out YAMLAlarms))
+      {
+
+        foreach (cYAMLMapping YAMLAlarm in YAMLAlarms.YAMLMappings.Values)
+        {
+          cAlarmObject AlarmObject = new cAlarmObject();
+          AlarmObject.RoadSideObject = RoadSideObject;
+          AlarmObject.sObjectType = YAMLSiteObjectType.sMappingName;
+
+          // What is the exported name, check David's code ??
+          string sSpecificObject = YAMLAlarm.GetScalar("object");
+
+          if (sSpecificObject.Length > 0)
+          {
+            if (sSpecificObject.Equals(RoadSideObject.sObject, StringComparison.OrdinalIgnoreCase) == false)
+            {
+              continue;
+            }
+          }
+
+          AlarmObject.sAlarmCodeId = YAMLAlarm.sMappingName;
+          AlarmObject.sDescription = YAMLAlarm.GetScalar("description").Split('\n').First();
+          AlarmObject.sExternalAlarmCodeId = YAMLAlarm.GetScalar("externalAlarmCodeId");
+          AlarmObject.sExternalNTSAlarmCodeId = YAMLAlarm.GetScalar("externalNTSAlarmCodeId");
+          AlarmObject.sPriority = YAMLAlarm.GetScalar("priority");
+          AlarmObject.sCategory = YAMLAlarm.GetScalar("category");
+
+          cYAMLMapping YAMLArguments;
+
+          if (YAMLAlarm.YAMLMappings.TryGetValue("arguments", out YAMLArguments))
+          {
+            foreach (cYAMLMapping YAMLArgument in YAMLArguments.YAMLMappings.Values)
+            {
+              cAlarmReturnValue AlarmReturnValue = new cAlarmReturnValue();
+
+              AlarmReturnValue.sName = YAMLArgument.sMappingName;
+              AlarmReturnValue.sComment = YAMLArgument.GetScalar("description");
+
+              // Additional description can be found in "values"
+              cYAMLMapping Values;
+              if (YAMLArgument.YAMLMappings.TryGetValue("values", out Values))
+              {
+                foreach (KeyValuePair<string, string> key in Values.YAMLScalars)
+                {
+                  AlarmReturnValue.sComment += "\n" + key.Key + ": " + key.Value;
+                }
+              }
+
+              string sValueTypeKey = YAMLSiteObjectType.sMappingName + "\t" + YAMLAlarms.sMappingName + "\t" + YAMLAlarm.sMappingName + "\t" + sSpecificObject + "\t" + YAMLArgument.sMappingName;
+
+              AlarmReturnValue.Value = new cValue(sValueTypeKey, true);
+
+              if (AlarmReturnValue.sName != "")
+              {
+                AlarmObject.AlarmReturnValues.Add(AlarmReturnValue);
+              }
+            }
+          }
+
+          if (AlarmObject.sCategory != "D" && AlarmObject.sCategory != "T")
+          {
+            RSMPGS.SysLog.SysLog(cSysLogAndDebug.Severity.Warning, "Alarm to Object Type {0}, Alarm Code Id {1} has an invalid Category '{2}', it will be ignored", AlarmObject.sObjectType, AlarmObject.sAlarmCodeId, AlarmObject.sCategory);
+          }
+
+          RoadSideObject.AlarmObjects.Add(AlarmObject);
+          iLoadedAlarms++;
+
+        }
+      }
+      return iLoadedAlarms;
+    }
+
+    public int AddStatusYAML(cYAMLMapping YAMLSiteObjectType, cRoadSideObject RoadSideObject)
+    {
+      int iLoadedStatus = 0;
+
+      cYAMLMapping YAMLStatuses;
+      if (YAMLSiteObjectType.YAMLMappings.TryGetValue("statuses", out YAMLStatuses))
+      {
+        foreach (cYAMLMapping YAMLStatus in YAMLStatuses.YAMLMappings.Values)
+        {
+
+          cStatusObject StatusObject = new cStatusObject();
+          StatusObject.RoadSideObject = RoadSideObject;
+          StatusObject.sObjectType = YAMLSiteObjectType.sMappingName;
+
+          // What is the exported name, check David's code ??
+          string sSpecificObject = YAMLStatus.GetScalar("object");
+
+          if (sSpecificObject.Length > 0)
+          {
+            if (sSpecificObject.Equals(RoadSideObject.sObject, StringComparison.OrdinalIgnoreCase) == false)
+            {
+              continue;
+            }
+          }
+
+          StatusObject.sStatusCodeId = YAMLStatus.sMappingName;
+          StatusObject.sDescription = YAMLStatus.GetScalar("description").Split('\n').First();
+
+          cYAMLMapping YAMLArguments;
+
+          if (YAMLStatus.YAMLMappings.TryGetValue("arguments", out YAMLArguments))
+          {
+            foreach (cYAMLMapping YAMLArgument in YAMLArguments.YAMLMappings.Values)
+            {
+              cStatusReturnValue StatusReturnValue = new cStatusReturnValue(StatusObject);
+
+              StatusReturnValue.sName = YAMLArgument.sMappingName;
+              StatusReturnValue.sComment = YAMLArgument.GetScalar("description");
+
+              // Additional description can be found in "values"
+              cYAMLMapping Values;
+              if (YAMLArgument.YAMLMappings.TryGetValue("values", out Values))
+              {
+                foreach (KeyValuePair<string, string> key in Values.YAMLScalars)
+                {
+                  StatusReturnValue.sComment += "\n" + key.Key + ": " + key.Value;
+                }
+              }
+
+              string sValueTypeKey = YAMLSiteObjectType.sMappingName + "\t" + YAMLStatuses.sMappingName + "\t" + YAMLStatus.sMappingName + "\t" + sSpecificObject + "\t" + YAMLArgument.sMappingName;
+              StatusReturnValue.Value = new cValue(sValueTypeKey, true);
+
+              if (StatusReturnValue.sName != "")
+              {
+                StatusObject.StatusReturnValues.Add(StatusReturnValue);
+              }
+            }
+          }
+          RoadSideObject.StatusObjects.Add(StatusObject);
+          iLoadedStatus++;
+        }
+      }
+      return iLoadedStatus;
+    }
+
+   public int AddCommandYAML(cYAMLMapping YAMLSiteObjectType, cRoadSideObject RoadSideObject)
+    {
+      int iLoadedCommands = 0;
+      cYAMLMapping YAMLCommands;
+
+
+      if (YAMLSiteObjectType.YAMLMappings.TryGetValue("commands", out YAMLCommands))
+      {
+        foreach (cYAMLMapping YAMLCommand in YAMLCommands.YAMLMappings.Values)
+        {
+          cCommandObject CommandObject = new cCommandObject();
+          CommandObject.RoadSideObject = RoadSideObject;
+          CommandObject.sObjectType = YAMLSiteObjectType.sMappingName;
+
+          // What is the exported name, check David's code ??
+          string sSpecificObject = YAMLCommand.GetScalar("object");
+
+          if (sSpecificObject.Length > 0)
+          {
+            if (sSpecificObject.Equals(RoadSideObject.sObject, StringComparison.OrdinalIgnoreCase) == false)
+            {
+              continue;
+            }
+          }
+
+          CommandObject.sCommandCodeId = YAMLCommand.sMappingName;
+          CommandObject.sDescription = YAMLCommand.GetScalar("description").Split('\n')[0];
+
+          cYAMLMapping YAMLArguments;
+
+          if (YAMLCommand.YAMLMappings.TryGetValue("arguments", out YAMLArguments))
+          {
+            foreach (cYAMLMapping YAMLArgument in YAMLArguments.YAMLMappings.Values)
+            {
+              cCommandReturnValue CommandReturnValue = new cCommandReturnValue(CommandObject);
+
+              CommandReturnValue.sName = YAMLArgument.sMappingName;
+              // Actually in the level above...
+              CommandReturnValue.sCommand = YAMLCommand.GetScalar("command");
+              CommandReturnValue.sComment = YAMLArgument.GetScalar("description");
+              CommandReturnValue.bOptional = YAMLArgument.GetScalar("optional").ToLower().Equals("true");
+
+              // Additional description can be found in "values"
+              cYAMLMapping Values;
+              if (YAMLArgument.YAMLMappings.TryGetValue("values", out Values))
+              {
+                foreach (KeyValuePair<string, string> key in Values.YAMLScalars)
+                {
+                  CommandReturnValue.sComment += "\n" + key.Key + ": " + key.Value;
+                }
+              }
+
+              string sValueTypeKey = YAMLSiteObjectType.sMappingName + "\t" + YAMLCommands.sMappingName + "\t" + YAMLCommand.sMappingName + "\t" + sSpecificObject + "\t" + YAMLArgument.sMappingName;
+
+              CommandReturnValue.Value = new cValue(sValueTypeKey, true);
+
+              if (CommandReturnValue.sName != "")
+              {
+                CommandObject.CommandReturnValues.Add(CommandReturnValue);
+              }
+            }
+          }
+          RoadSideObject.CommandObjects.Add(CommandObject);
+          iLoadedCommands++;
+
+        }
+      }
+      return iLoadedCommands;
+    }
     public int LoadSXLCSVFiles(string sCSVObjectFilesPath)
     {
 
