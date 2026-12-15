@@ -795,7 +795,7 @@ namespace nsRSMPGS
               RSMP_Messages.Status_VTQ s = new RSMP_Messages.Status_VTQ();
               s.sCI = StatusReturnValue.StatusObject.sStatusCodeId;
               s.n = StatusReturnValue.sName;
-              s.q = cValue.eQuality.recent.ToString();
+              s.q = cValue.eQuality.old.ToString();
               s.s = StatusReturnValue.Value.GetValue();
               sS.Add(s);
 
