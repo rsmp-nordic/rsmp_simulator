@@ -1726,6 +1726,7 @@
       this.button_AggregatedStatus_Send.Location = new System.Drawing.Point(31, 496);
       this.button_AggregatedStatus_Send.Name = "button_AggregatedStatus_Send";
       this.button_AggregatedStatus_Send.Size = new System.Drawing.Size(226, 23);
+      this.button_AggregatedStatus_Send.Enabled = false;
       this.button_AggregatedStatus_Send.TabIndex = 8;
       this.button_AggregatedStatus_Send.Text = "Send Aggregated Status update";
       this.button_AggregatedStatus_Send.UseVisualStyleBackColor = true;
