@@ -795,8 +795,8 @@ namespace nsRSMPGS
               RSMP_Messages.Status_VTQ s = new RSMP_Messages.Status_VTQ();
               s.sCI = StatusReturnValue.StatusObject.sStatusCodeId;
               s.n = StatusReturnValue.sName;
-              s.q = StatusReturnValue.Value.Quality.ToString();
-              s.s = StatusReturnValue.Value.Quality == cValue.eQuality.unknown ? null : StatusReturnValue.Value.GetValue();
+              s.q = cValue.eQuality.recent.ToString();
+              s.s = StatusReturnValue.Value.GetValue();
               sS.Add(s);
 
               RSMP_Messages.StatusUpdate statusUpdate = RSMPGS.JSon.CreateAndSendStatusUpdateMessage(StatusReturnValue.StatusObject.RoadSideObject, sS, true, out sSendBuffer);
