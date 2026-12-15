@@ -2141,8 +2141,7 @@
       this.comboBox_BufferedMessages_CreateRandom_Type.Items.AddRange(new object[] {
             "Alarms",
             "Aggregated status",
-            "Status",
-            "Status (only valid values)"});
+            "Status"});
       this.comboBox_BufferedMessages_CreateRandom_Type.Location = new System.Drawing.Point(142, 21);
       this.comboBox_BufferedMessages_CreateRandom_Type.Name = "comboBox_BufferedMessages_CreateRandom_Type";
       this.comboBox_BufferedMessages_CreateRandom_Type.Size = new System.Drawing.Size(165, 21);
