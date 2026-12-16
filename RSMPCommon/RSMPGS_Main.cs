@@ -1173,11 +1173,15 @@ namespace nsRSMPGS
               break;
           }
         }
-        button_SendTestPackage_1.Enabled = RSMPGS.RSMPConnection.ConnectionStatus() == cTcpSocket.ConnectionStatus_Connected;
-        button_SendTestPackage_2.Enabled = button_SendTestPackage_1.Enabled;
+
+        // Enable/disable UI elements depending on connection status
+        bool bConnected = RSMPGS.RSMPConnection.ConnectionStatus() == cTcpSocket.ConnectionStatus_Connected;
+        button_SendTestPackage_1.Enabled = bConnected;
+        button_SendTestPackage_2.Enabled = bConnected;
+        groupBox_Encryption.Enabled = !bConnected;
+
         this.Refresh();
       }
-
     }
 
     private void ToolStripMenuItem_File_LoadCSV_SelectFolder_Click(object sender, EventArgs e)
