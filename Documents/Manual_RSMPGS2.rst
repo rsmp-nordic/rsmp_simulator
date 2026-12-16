@@ -30,7 +30,7 @@ RSMPGS2   Interface simulator for supervision system
 
 Installation
 ------------
-Start installation by running ``RSMPGS2_1_0_18_Setup.exe``.
+Start installation by running ``RSMPGS2_1_0_19_Setup.exe``.
 
 The installation program recommends a suitable folder.
 
@@ -155,10 +155,10 @@ manually edit the CSV/SKV files if needed.
 The YAML format is more easy to read from code – yet still maintaining a human
 readable format.
 
-RSMPGS2 may import the YAML found in GitHub –
-`rsmp-nordic/rsmp_schema <https://github.com/rsmp-nordic/rsmp_schema>`_.
-But RSMPGS2 requires an extended format which includes the objects as well.
-An example is saved in the sub-folder ``.\YAML``.
+RSMPGS2 may import the YAML found in the GitHub repository `rsmp-nordic/rsmp_sxl_traffic_lights`_
+in the sub-folder `schema/`. An example is saved in the sub-folder ``.\YAML``.
+
+.. _rsmp-nordic/rsmp_sxl_traffic_lights: https://github.com/rsmp-nordic/rsmp_sxl_traffic_lights
 
 Starting the simulator
 ----------------------
@@ -437,41 +437,6 @@ Select to always use version number from the SXL files in protocol negotiation.
 If selected RSMPGS2 will load the most recent used SXL object files/file at
 startup.
 
-**Encryption protocols**
-
-The RSMP protocol specification defines it is possible to use encryption (from
-version 3.1.3) based upon SSL 3.0/TLS 1.0 or later. As SSL 3.0 have been
-deprecated by the Internet Engineering Task Force (IETF) the simulator only
-supports the never TLS protocols.
-
-*Default* will let the OS select the .NET version most suitable protocol.
-
-The simulator does not look in the server's certificate store (beside to
-validate the CA), the certificate to use must be pointed out by the server.
-The idea is that the simulator should be used for testing a specific certificate.
-To enable encryption it must be selected in the RSMP tab.
-
-**Require client certificate authentication**
-
-Require the client identifies itself using a certificates
-
-**Ignore certificate errors**
-
-During the negotiation of the encrypted connection the system log will show some
-info. If there are any certificate errors the connection will be closed unless
-this choice is ticked.
-
-**Check certificate against certificate revocation list**
-
-Determines if the certificate should be checked against the revoked certificates
-and their CA's
-
-**Server certificate file**
-
-Select a certificate for the server using the Browse button. If it is a pfx-file
-the simulator will also ask for a password. Be aware of that the password is
-stored Base-64 encoded in the INI-file.
-
 **Supervisor ID (RSMP >= 3.3.0)**
 
 Supervisor Id which is sent via the protocol when connection is made.
@@ -670,6 +635,44 @@ sent.
 **Browse**
 
 Open and read a text file inte the above text form.
+
+Encryption
+^^^^^^^^^^
+
+**Encryption protocols**
+
+The RSMP protocol specification defines it is possible to use encryption (from
+version 3.1.3) based upon SSL 3.0/TLS 1.0 or later. As SSL 3.0 have been
+deprecated by the Internet Engineering Task Force (IETF) the simulator only
+supports the never TLS protocols.
+
+*Default* will let the OS select the .NET version most suitable protocol.
+
+The simulator does not look in the server's certificate store (beside to
+validate the CA), the certificate to use must be pointed out by the server.
+The idea is that the simulator should be used for testing a specific certificate.
+To enable encryption it must be selected in the RSMP tab.
+
+**Require client certificate authentication**
+
+Require the client identifies itself using a certificates
+
+**Ignore certificate errors**
+
+During the negotiation of the encrypted connection the system log will show some
+info. If there are any certificate errors the connection will be closed unless
+this choice is ticked.
+
+**Check certificate against certificate revocation list**
+
+Determines if the certificate should be checked against the revoked certificates
+and their CA's
+
+**Server certificate file**
+
+Select a certificate for the server using the Browse button. If it is a pfx-file
+the simulator will also ask for a password. Be aware of that the password is
+stored Base-64 encoded in the INI-file.
 
 Debug window
 ------------

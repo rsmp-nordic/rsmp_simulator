@@ -733,7 +733,6 @@ namespace nsRSMPGS
 
       List<cAlarmObject> AlarmObjects = new List<cAlarmObject>();
       List<cStatusReturnValue> StatusReturnValues = new List<cStatusReturnValue>();
-      List<cStatusReturnValue> ValidStatusReturnValues = new List<cStatusReturnValue>();
       List<cRoadSideObject> AggregatedStatusRoadSideObjects = new List<nsRSMPGS.cRoadSideObject>();
 
       foreach (cRoadSideObject RoadSideObject in RSMPGS.ProcessImage.RoadSideObjects.Values)
@@ -742,7 +741,6 @@ namespace nsRSMPGS
         foreach (cStatusObject StatusObject in RoadSideObject.StatusObjects)
         {
           StatusReturnValues.AddRange(StatusObject.StatusReturnValues);
-          ValidStatusReturnValues.AddRange(StatusObject.StatusReturnValues.FindAll(srv => srv.Value.Quality == cValue.eQuality.recent));
         }
         if (RoadSideObject.bIsComponentGroup)
         {
@@ -795,33 +793,14 @@ namespace nsRSMPGS
               RSMP_Messages.Status_VTQ s = new RSMP_Messages.Status_VTQ();
               s.sCI = StatusReturnValue.StatusObject.sStatusCodeId;
               s.n = StatusReturnValue.sName;
-              s.q = StatusReturnValue.Value.Quality.ToString();
-              s.s = StatusReturnValue.Value.Quality == cValue.eQuality.unknown ? null : StatusReturnValue.Value.GetValue();
+              s.q = cValue.eQuality.old.ToString();
+              s.s = StatusReturnValue.Value.GetValue();
               sS.Add(s);
 
               RSMP_Messages.StatusUpdate statusUpdate = RSMPGS.JSon.CreateAndSendStatusUpdateMessage(StatusReturnValue.StatusObject.RoadSideObject, sS, true, out sSendBuffer);
               cBufferedMessage BufferedMessage = new cBufferedMessage(cBufferedMessage.eMessageType.Status, statusUpdate.type, statusUpdate.mId, sSendBuffer);
               AddBufferedMessageToListAndListView(BufferedMessage);
             }
-            break;
-
-          case 3:
-
-            if (ValidStatusReturnValues.Count > 0)
-            {
-              cStatusReturnValue StatusReturnValue = ValidStatusReturnValues[rnd.Next(0, ValidStatusReturnValues.Count - 1)];
-              List<RSMP_Messages.Status_VTQ> sS = new List<RSMP_Messages.Status_VTQ>();
-              RSMP_Messages.Status_VTQ s = new RSMP_Messages.Status_VTQ();
-              s.sCI = StatusReturnValue.StatusObject.sStatusCodeId;
-              s.n = StatusReturnValue.sName;
-              s.q = cValue.eQuality.old.ToString();
-              s.s = StatusReturnValue.Value.Quality == cValue.eQuality.unknown ? null : StatusReturnValue.Value.GetValue();
-              sS.Add(s);
-
-              RSMP_Messages.StatusUpdate statusUpdate = RSMPGS.JSon.CreateAndSendStatusUpdateMessage(StatusReturnValue.StatusObject.RoadSideObject, sS, true, out sSendBuffer);
-              cBufferedMessage BufferedMessage = new cBufferedMessage(cBufferedMessage.eMessageType.Status, statusUpdate.type, statusUpdate.mId, sSendBuffer);
-              AddBufferedMessageToListAndListView(BufferedMessage);
-            }            
             break;
         }
 

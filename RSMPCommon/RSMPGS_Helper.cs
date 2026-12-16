@@ -1057,17 +1057,16 @@ namespace nsRSMPGS
 
     public static void UpdateStatisticsRow(string sColumnKey, string sNewValue)
     {
-      try
+      // Prevent flicker
+      ListViewItem lvItem = RSMPGS.MainForm.listView_Statistics.Items[sColumnKey];
+      if (lvItem == null)
       {
-        // Prevent flicker
-        ListViewItem lvItem = RSMPGS.MainForm.listView_Statistics.Items[sColumnKey];
-        if (lvItem.SubItems[1].Text != sNewValue)
-        {
-          RSMPGS.MainForm.listView_Statistics.Items[sColumnKey].SubItems[1].Text = sNewValue;
-        }
+         return;
       }
-      catch
+
+      if (lvItem.SubItems[1].Text != sNewValue)
       {
+        RSMPGS.MainForm.listView_Statistics.Items[sColumnKey].SubItems[1].Text = sNewValue;
       }
     }
 
